@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drop Quest — charity: water</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --yellow: #FFC907;
+    --blue: #0093D0;
+    --darker: #0d0d1a;
+    --white: #ffffff;
+    --gray: #8892a4;
+    --danger: #e74c3c;
+    --panel: rgba(255,255,255,0.05);
+    --panel-border: rgba(255,255,255,0.1);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--darker);
+    color: var(--white);
+    min-height: 100vh;
+    overflow: hidden;
+    cursor: none;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 15% 20%, rgba(255,201,7,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 85% 10%, rgba(0,147,208,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 45% 80%, rgba(255,201,7,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 70% 60%, rgba(0,147,208,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 25% 50%, rgba(255,255,255,0.15) 0%, transparent 100%),
+      radial-gradient(1px 1px at 90% 40%, rgba(255,255,255,0.15) 0%, transparent 100%);
+    z-index: 0; pointer-events: none;
+  }
+
+  /* ── SCREENS ── */
+  .screen {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 50; padding: 1.5rem;
+    transition: opacity 0.35s ease;
+    cursor: default;
+  }
+  .screen.hidden { opacity: 0; pointer-events: none; }
+
+  #startScreen { background: linear-gradient(160deg, #0d0d1a 0%, #0a1628 50%, #0d0d1a 100%); }
+
+  .logo-badge {
+    display: flex; align-items: center; gap: 0.6rem;
+    background: var(--yellow); color: var(--darker);
+    font-family: 'Bebas Neue', sans-serif; font-size: 1rem;
+    letter-spacing: 0.12em; padding: 0.45rem 1.1rem;
+    border-radius: 100px; margin-bottom: 2rem;
+  }
+  .logo-badge svg { width: 18px; height: 18px; }
+
+  .game-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(3.5rem, 10vw, 6.5rem);
+    letter-spacing: 0.04em; text-align: center;
+    line-height: 0.9; margin-bottom: 0.5rem;
+  }
+  .game-title span { color: var(--yellow); }
+
+  .game-subtitle {
+    font-size: 1rem; color: var(--gray); text-align: center;
+    margin-bottom: 2.5rem; font-weight: 300;
+    letter-spacing: 0.05em; text-transform: uppercase;
+  }
+
+  .difficulty-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.15em; color: var(--gray); margin-bottom: 0.75rem; }
+  .difficulty-btns { display: flex; gap: 0.6rem; margin-bottom: 2rem; }
+
+  .diff-btn {
+    font-family: 'DM Sans', sans-serif; font-size: 0.85rem; font-weight: 700;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 0.6rem 1.4rem; border-radius: 100px;
+    border: 1.5px solid var(--panel-border);
+    background: var(--panel); color: var(--gray);
+    cursor: pointer; transition: all 0.2s;
+  }
+  .diff-btn:hover { border-color: var(--yellow); color: var(--yellow); }
+  .diff-btn.active { background: var(--yellow); color: var(--darker); border-color: var(--yellow); }
+
+  .start-btn {
+    font-family: 'Bebas Neue', sans-serif; font-size: 1.4rem;
+    letter-spacing: 0.1em; padding: 1rem 3rem;
+    background: var(--yellow); color: var(--darker);
+    border: none; border-radius: 100px; cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 0 30px rgba(255,201,7,0.25);
+  }
+  .start-btn:hover { transform: translateY(-2px); box-shadow: 0 0 40px rgba(255,201,7,0.4); }
+  .start-btn:active { transform: scale(0.97); }
+
+  .how-to {
+    margin-top: 2rem; background: var(--panel);
+    border: 1px solid var(--panel-border); border-radius: 16px;
+    padding: 1.25rem 1.75rem; max-width: 400px; text-align: center;
+  }
+  .how-to h3 { font-family: 'Bebas Neue', sans-serif; font-size: 1.1rem; letter-spacing: 0.1em; color: var(--yellow); margin-bottom: 0.5rem; }
+  .how-to p  { font-size: 0.85rem; color: var(--gray); line-height: 1.6; }
+
+  /* ── HUD ── */
+  .hud {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0.8rem 1.5rem;
+    background: rgba(13,13,26,0.88);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--panel-border);
+  }
+  .hud-stat { display: flex; flex-direction: column; align-items: center; }
+  .hud-label { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.15em; color: var(--gray); }
+  .hud-value { font-family: 'Bebas Neue', sans-serif; font-size: 1.6rem; letter-spacing: 0.04em; line-height: 1; }
+  .hud-value.yellow { color: var(--yellow); }
+  .hud-value.blue   { color: var(--blue); }
+  .hud-lives { display: flex; gap: 4px; font-size: 1.1rem; margin-top: 2px; }
+  .diff-badge {
+    font-size: 0.6rem; font-weight: 700; letter-spacing: 0.12em;
+    text-transform: uppercase; padding: 0.2rem 0.6rem;
+    border-radius: 100px; background: var(--yellow); color: var(--darker);
+  }
+
+  .timer-bar-wrap { position: fixed; top: 68px; left: 0; right: 0; height: 4px; background: rgba(255,255,255,0.08); z-index: 100; }
+  #timerBar { height: 100%; background: linear-gradient(90deg, var(--blue), var(--yellow)); transition: width 0.1s linear; }
+
+  /* ── GAME ARENA — this is where DOM drops live ── */
+  #arena {
+    position: fixed;
+    top: 72px; left: 0; right: 0; bottom: 40px;
+    z-index: 5; overflow: hidden;
+  }
+
+  /* ── DROP ELEMENTS ── */
+  /* Each drop is a <div class="drop"> created with createElement and appended to #arena */
+  .drop {
+    position: absolute;
+    width: 48px; height: 56px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2.2rem;
+    pointer-events: none; user-select: none;
+    filter: drop-shadow(0 0 10px rgba(0,147,208,0.8));
+    z-index: 10;
+  }
+  .drop.bad { filter: drop-shadow(0 0 10px rgba(231,76,60,0.8)); }
+
+  /* Animation when a drop is caught — plays before the element is .remove()d */
+  .drop.caught-good { animation: catchGood 0.35s ease forwards; }
+  .drop.caught-bad  { animation: catchBad  0.35s ease forwards; }
+
+  @keyframes catchGood {
+    0%   { transform: scale(1);    opacity: 1; }
+    60%  { transform: scale(1.6);  opacity: 0.7; }
+    100% { transform: scale(0);    opacity: 0; }
+  }
+  @keyframes catchBad {
+    0%   { transform: scale(1) rotate(0deg);    opacity: 1; }
+    100% { transform: scale(0) rotate(200deg);  opacity: 0; }
+  }
+
+  /* Splash particles — created via createElement, removed after animation */
+  .splash {
+    position: fixed;
+    width: 10px; height: 10px; border-radius: 50%;
+    pointer-events: none; z-index: 20;
+    animation: splashAnim 0.5s ease forwards;
+  }
+  @keyframes splashAnim {
+    0%   { transform: translate(0,0) scale(1); opacity: 1; }
+    100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+  }
+
+  /* Score popup — created via createElement, removed after animation */
+  .score-pop {
+    position: fixed;
+    font-family: 'Bebas Neue', sans-serif; font-size: 1.5rem;
+    letter-spacing: 0.08em; pointer-events: none; z-index: 30;
+    animation: popUp 0.7s ease forwards;
+  }
+  @keyframes popUp {
+    0%   { transform: translateY(0);     opacity: 1; }
+    100% { transform: translateY(-55px); opacity: 0; }
+  }
+
+  /* ── CUSTOM CURSOR ── */
+  #cursor {
+    position: fixed; width: 52px; height: 52px;
+    pointer-events: none; z-index: 200;
+    transform: translate(-50%, -50%);
+  }
+
+  /* ── MILESTONE TOAST ── */
+  #milestoneToast {
+    position: fixed; top: 86px; left: 50%;
+    transform: translateX(-50%) translateY(-20px);
+    background: var(--yellow); color: var(--darker);
+    font-family: 'Bebas Neue', sans-serif; font-size: 1.2rem;
+    letter-spacing: 0.1em; padding: 0.6rem 1.5rem;
+    border-radius: 100px; z-index: 300; opacity: 0;
+    transition: all 0.35s ease; white-space: nowrap;
+  }
+  #milestoneToast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ── END SCREEN ── */
+  #endScreen { background: linear-gradient(160deg, #0d0d1a 0%, #0a1628 50%, #0d0d1a 100%); }
+  .end-icon { font-size: 3.5rem; margin-bottom: 0.75rem; }
+  .end-title { font-family: 'Bebas Neue', sans-serif; font-size: clamp(2.5rem, 8vw, 4rem); letter-spacing: 0.05em; margin-bottom: 0.25rem; text-align: center; }
+  .end-title.win  { color: var(--yellow); }
+  .end-title.lose { color: var(--danger); }
+  .end-subtitle { font-size: 0.9rem; color: var(--gray); text-align: center; margin-bottom: 2rem; font-weight: 300; }
+
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 2rem; width: 100%; max-width: 360px; }
+  .stat-card { background: var(--panel); border: 1px solid var(--panel-border); border-radius: 12px; padding: 1rem; text-align: center; }
+  .stat-card .s-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.15em; color: var(--gray); margin-bottom: 0.25rem; }
+  .stat-card .s-value { font-family: 'Bebas Neue', sans-serif; font-size: 2rem; color: var(--yellow); line-height: 1; }
+
+  .end-btns { display: flex; gap: 0.75rem; flex-wrap: wrap; justify-content: center; }
+  .btn-primary {
+    font-family: 'Bebas Neue', sans-serif; font-size: 1.3rem; letter-spacing: 0.1em;
+    padding: 0.85rem 2.5rem; background: var(--yellow); color: var(--darker);
+    border: none; border-radius: 100px; cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 0 25px rgba(255,201,7,0.2);
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 0 35px rgba(255,201,7,0.35); }
+  .btn-secondary {
+    font-family: 'Bebas Neue', sans-serif; font-size: 1.3rem; letter-spacing: 0.1em;
+    padding: 0.85rem 2.5rem; background: transparent; color: var(--white);
+    border: 1.5px solid var(--panel-border); border-radius: 100px; cursor: pointer;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .btn-secondary:hover { border-color: var(--blue); color: var(--blue); }
+
+  /* ── FOOTER ── */
+  footer {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 400;
+    background: rgba(13,13,26,0.92); backdrop-filter: blur(12px);
+    border-top: 1px solid var(--panel-border);
+    padding: 0.5rem 1.5rem;
+    display: flex; align-items: center; justify-content: center;
+    gap: 1.25rem; flex-wrap: wrap;
+  }
+  .footer-text { font-size: 0.72rem; color: var(--gray); }
+  .footer-link { font-size: 0.72rem; font-weight: 700; color: var(--yellow); text-decoration: none; letter-spacing: 0.05em; text-transform: uppercase; transition: color 0.2s; }
+  .footer-link:hover { color: var(--white); }
+  .footer-sep { width: 1px; height: 12px; background: var(--panel-border); }
+</style>
+</head>
+<body>
+
+<!-- ══ CUSTOM CURSOR ══ -->
+<svg id="cursor" viewBox="0 0 52 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M15 20 L18 38 L34 38 L37 20 Z" fill="rgba(255,201,7,0.2)" stroke="#FFC907" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M19 20 Q26 11 33 20" stroke="#FFC907" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <line x1="14" y1="20" x2="38" y2="20" stroke="#FFC907" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="26" cy="29" r="16" stroke="rgba(255,201,7,0.18)" stroke-width="1"/>
+</svg>
+
+<!-- ══ START SCREEN ══ -->
+<div class="screen" id="startScreen">
+  <div class="logo-badge">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 2C6 8 4 12 4 15a8 8 0 0016 0c0-3-2-7-8-13z"/>
+    </svg>
+    charity: water
+  </div>
+  <h1 class="game-title">DROP<br><span>QUEST</span></h1>
+  <p class="game-subtitle">Catch the drops. Change the world.</p>
+  <p class="difficulty-label">Choose difficulty</p>
+  <div class="difficulty-btns">
+    <button class="diff-btn" data-diff="easy"   onclick="setDiff('easy')">Easy</button>
+    <button class="diff-btn active" data-diff="normal" onclick="setDiff('normal')">Normal</button>
+    <button class="diff-btn" data-diff="hard"   onclick="setDiff('hard')">Hard</button>
+  </div>
+  <button class="start-btn" onclick="startGame()">Start Playing ↓</button>
+  <div class="how-to">
+    <h3>How to play</h3>
+    <p>Move your cursor over falling <span style="color:var(--yellow)">💧 water drops</span> to collect them. Avoid <span style="color:var(--danger)">☠️ contaminants</span>. Hit the score goal before time runs out!</p>
+  </div>
+</div>
+
+<!-- ══ HUD ══ -->
+<div class="hud hidden" id="hud">
+  <div class="hud-stat">
+    <span class="hud-label">Score</span>
+    <span class="hud-value yellow" id="hudScore">0</span>
+  </div>
+  <div class="hud-stat">
+    <span class="hud-label">Goal</span>
+    <span class="hud-value" id="hudGoal">—</span>
+    <span class="diff-badge" id="hudDiff">normal</span>
+  </div>
+  <div class="hud-stat">
+    <span class="hud-label">Lives</span>
+    <div class="hud-lives" id="hudLives">💧💧💧</div>
+  </div>
+  <div class="hud-stat">
+    <span class="hud-label">Time</span>
+    <span class="hud-value blue" id="hudTime">60</span>
+  </div>
+</div>
+<div class="timer-bar-wrap hidden" id="timerBarWrap">
+  <div id="timerBar" style="width:100%"></div>
+</div>
+
+<!-- ══ ARENA — real DOM drop <div>s are appended here during gameplay ══ -->
+<div id="arena" class="hidden"></div>
+
+<!-- ══ MILESTONE TOAST ══ -->
+<div id="milestoneToast"></div>
+
+<!-- ══ END SCREEN ══ -->
+<div class="screen hidden" id="endScreen">
+  <div class="end-icon" id="endIcon">🏆</div>
+  <h2 class="end-title" id="endTitle">You Win!</h2>
+  <p class="end-subtitle" id="endSubtitle">Amazing work!</p>
+  <div class="stats-grid">
+    <div class="stat-card"><div class="s-label">Final Score</div><div class="s-value" id="endScore">0</div></div>
+    <div class="stat-card"><div class="s-label">Drops Caught</div><div class="s-value" id="endDrops">0</div></div>
+    <div class="stat-card"><div class="s-label">Best Streak</div><div class="s-value" id="endStreak">0</div></div>
+    <div class="stat-card"><div class="s-label">Difficulty</div><div class="s-value" id="endDiff">—</div></div>
+  </div>
+  <div class="end-btns">
+    <button class="btn-primary" onclick="restartGame()">Play Again</button>
+    <button class="btn-secondary" onclick="goHome()">Main Menu</button>
+  </div>
+</div>
+
+<!-- ══ FOOTER ══ -->
+<footer>
+  <span class="footer-text">Built in support of</span>
+  <a class="footer-link" href="https://www.charitywater.org" target="_blank">charitywater.org ↗</a>
+  <div class="footer-sep"></div>
+  <a class="footer-link" href="https://www.charitywater.org/donate" target="_blank">Donate Now ↗</a>
+  <div class="footer-sep"></div>
+  <span class="footer-text">100% of donations fund clean water projects</span>
+</footer>
+
+<script>
+
+const DIFFICULTIES = {
+  easy:   { speed: 1.8, spawnInterval: 1300, contaminantChance: 0.12, goal: 15, time: 75, lives: 4, label: 'EASY' },
+  normal: { speed: 2.6, spawnInterval: 950,  contaminantChance: 0.22, goal: 25, time: 60, lives: 3, label: 'NORMAL' },
+  hard:   { speed: 3.8, spawnInterval: 620,  contaminantChance: 0.35, goal: 40, time: 45, lives: 2, label: 'HARD' }
+};
+
+const MILESTONES = [
+  { score: 5,  msg: '💧 5 drops — keep going!' },
+  { score: 10, msg: '⚡ 10 drops — you\'re on fire!' },
+  { score: 20, msg: '🌍 20 drops — a village celebrates!' },
+  { score: 30, msg: '🏅 30 drops — water hero!' },
+  { score: 40, msg: '🏆 40 drops — legendary!' }
+];
+
+// ══════════════════════════════════════════════
+//  GAME STATE
+// ══════════════════════════════════════════════
+let difficulty = 'normal';
+let cfg = DIFFICULTIES[difficulty];
+let score = 0, lives = 3, timeLeft = 60, totalTime = 60;
+let running = false;
+let dropsCaught = 0, streak = 0, bestStreak = 0;
+let milestonesHit = new Set();
+let spawnTimer = null, timerInterval = null;
+let mouseX = 0, mouseY = 0;
+
+// Tracks all active drop objects currently in the DOM
+let activeDrops = [];
+
+const arena = document.getElementById('arena');
+const cursorEl = document.getElementById('cursor');
+
+// ══════════════════════════════════════════════
+//  AUDIO
+// ══════════════════════════════════════════════
+let audioCtx = null;
+function getAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+function playTone(freq, type, dur, vol = 0.15) {
+  try {
+    const ctx = getAudio();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.type = type; osc.frequency.value = freq;
+    gain.gain.setValueAtTime(vol, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    osc.start(); osc.stop(ctx.currentTime + dur);
+  } catch(e) {}
+}
+function playCatch()     { playTone(880,'sine',0.15,0.15); setTimeout(()=>playTone(1100,'sine',0.12,0.1),60); }
+function playMiss()      { playTone(200,'sawtooth',0.28,0.12); }
+function playMilestone() { [523,659,784,1047].forEach((f,i)=>setTimeout(()=>playTone(f,'sine',0.2,0.14),i*80)); }
+function playWin()       { [523,659,784,1047,1319].forEach((f,i)=>setTimeout(()=>playTone(f,'sine',0.25,0.16),i*100)); }
+function playLose()      { playTone(300,'sawtooth',0.6,0.13); setTimeout(()=>playTone(160,'sawtooth',0.6,0.13),220); }
+
+// ══════════════════════════════════════════════
+//  UI HELPERS
+// ══════════════════════════════════════════════
+function show(id) { document.getElementById(id).classList.remove('hidden'); }
+function hide(id) { document.getElementById(id).classList.add('hidden'); }
+
+function setDiff(d) {
+  difficulty = d;
+  document.querySelectorAll('.diff-btn').forEach(b => b.classList.toggle('active', b.dataset.diff === d));
+}
+
+function updateHUD() {
+  document.getElementById('hudScore').textContent = score;
+  document.getElementById('hudGoal').textContent  = cfg.goal;
+  document.getElementById('hudTime').textContent  = Math.ceil(timeLeft);
+  document.getElementById('hudDiff').textContent  = cfg.label;
+  let hearts = '';
+  for (let i = 0; i < cfg.lives; i++) hearts += (i < lives ? '💧' : '🩶');
+  document.getElementById('hudLives').textContent = hearts;
+  const pct = (timeLeft / totalTime) * 100;
+  const bar = document.getElementById('timerBar');
+  bar.style.width = pct + '%';
+  bar.style.background = pct > 40
+    ? 'linear-gradient(90deg,#0093D0,#FFC907)'
+    : pct > 20 ? 'linear-gradient(90deg,#FFC907,#ff9800)'
+    : 'linear-gradient(90deg,#e74c3c,#ff5722)';
+}
+
+function showMilestone(msg) {
+  const el = document.getElementById('milestoneToast');
+  el.textContent = msg;
+  el.classList.add('show');
+  playMilestone();
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+function checkMilestones() {
+  MILESTONES.forEach(m => {
+    if (score >= m.score && !milestonesHit.has(m.score)) {
+      milestonesHit.add(m.score);
+      showMilestone(m.msg);
+    }
+  });
+}
+
+// ══════════════════════════════════════════════
+//  DOM DROP SYSTEM
+//  Every drop is a real HTML element that gets
+//  added to and removed from the DOM in JS.
+// ══════════════════════════════════════════════
+
+function spawnDrop() {
+  if (!running) return;
+
+  // Decide drop type
+  const type = Math.random() < cfg.contaminantChance ? 'bad' : 'good';
+
+  // 1. CREATE the element
+  const el = document.createElement('div');
+  el.classList.add('drop');
+  if (type === 'bad') el.classList.add('bad');
+  el.textContent = type === 'good' ? '💧' : '☠️';
+
+  // Random starting x position
+  const startX = Math.random() * (window.innerWidth - 60) + 10;
+  el.style.left = startX + 'px';
+  el.style.top  = '-60px';
+
+  // 2. APPEND the element to the arena div — it now exists in the DOM
+  arena.appendChild(el);
+
+  // Build drop data object
+  const dropObj = {
+    el,
+    x: startX,
+    y: -60,
+    speed: cfg.speed * (0.85 + Math.random() * 0.3),
+    type,
+    animId: null
+  };
+
+  activeDrops.push(dropObj);
+
+  // Start animating this drop
+  animateDrop(dropObj);
+}
+
+function animateDrop(dropObj) {
+  function frame() {
+    if (!running) return;
+
+    // Move drop downward
+    dropObj.y += dropObj.speed;
+    dropObj.el.style.top = dropObj.y + 'px';
+
+    // Slight wobble
+    dropObj.x += Math.sin(dropObj.y * 0.045) * 0.6;
+    dropObj.el.style.left = dropObj.x + 'px';
+
+    // Check collision with cursor (bucket)
+    const rect = dropObj.el.getBoundingClientRect();
+    const centerX = rect.left + rect.width  / 2;
+    const centerY = rect.top  + rect.height / 2;
+    const dist = Math.hypot(mouseX - centerX, mouseY - centerY);
+
+    if (dist < 38) {
+      // Player caught this drop!
+      catchDrop(dropObj);
+      return;
+    }
+
+    // Drop fell off screen — remove it from the DOM
+    if (dropObj.y > window.innerHeight) {
+      activeDrops = activeDrops.filter(d => d !== dropObj);
+      dropObj.el.remove(); // REMOVE from DOM — missed drop
+      return;
+    }
+
+    dropObj.animId = requestAnimationFrame(frame);
+  }
+
+  dropObj.animId = requestAnimationFrame(frame);
+}
+
+function catchDrop(dropObj) {
+  // Stop movement
+  cancelAnimationFrame(dropObj.animId);
+
+  // Remove from active list
+  activeDrops = activeDrops.filter(d => d !== dropObj);
+
+  // Add the catch animation class, then REMOVE the element from the DOM
+  const animClass = dropObj.type === 'good' ? 'caught-good' : 'caught-bad';
+  dropObj.el.classList.add(animClass);
+  setTimeout(() => dropObj.el.remove(), 380); // REMOVE after animation finishes
+
+  // Get position for particles
+  const rect = dropObj.el.getBoundingClientRect();
+  const cx = rect.left + rect.width  / 2;
+  const cy = rect.top  + rect.height / 2;
+
+  if (dropObj.type === 'good') {
+    score++;
+    dropsCaught++;
+    streak++;
+    if (streak > bestStreak) bestStreak = streak;
+    spawnSplash(cx, cy, '#00BFFF');
+    spawnScorePop(cx, cy, '+1', '#FFC907');
+    playCatch();
+    checkMilestones();
+    if (score >= cfg.goal) { endGame(true); return; }
+  } else {
+    lives--;
+    streak = 0;
+    spawnSplash(cx, cy, '#e74c3c');
+    spawnScorePop(cx, cy, '✕', '#e74c3c');
+    playMiss();
+    if (lives <= 0) { endGame(false); return; }
+  }
+
+  updateHUD();
+}
+
+// Splash particles — each one is a real DOM element, removed after animation
+function spawnSplash(cx, cy, color) {
+  for (let i = 0; i < 8; i++) {
+    const angle = (Math.PI * 2 / 8) * i;
+    const dist  = 28 + Math.random() * 20;
+
+    const p = document.createElement('div');  // CREATE element
+    p.classList.add('splash');
+    p.style.left = (cx - 5) + 'px';
+    p.style.top  = (cy - 5) + 'px';
+    p.style.background = color;
+    p.style.setProperty('--tx', (Math.cos(angle) * dist) + 'px');
+    p.style.setProperty('--ty', (Math.sin(angle) * dist) + 'px');
+
+    document.body.appendChild(p);            // APPEND to DOM
+    setTimeout(() => p.remove(), 530);       // REMOVE from DOM after animation
+  }
+}
+
+function spawnScorePop(cx, cy, text, color) {
+  const pop = document.createElement('div');  // CREATE element
+  pop.classList.add('score-pop');
+  pop.textContent = text;
+  pop.style.left  = (cx - 14) + 'px';
+  pop.style.top   = (cy - 10) + 'px';
+  pop.style.color = color;
+
+  document.body.appendChild(pop);           // APPEND to DOM
+  setTimeout(() => pop.remove(), 730);      // REMOVE from DOM after animation
+}
+
+function startGame() {
+  cfg = DIFFICULTIES[difficulty];
+  score = 0; lives = cfg.lives; timeLeft = cfg.time; totalTime = cfg.time;
+  dropsCaught = 0; streak = 0; bestStreak = 0;
+  milestonesHit = new Set();
+  running = true;
+
+  // Clean up any leftover drops
+  activeDrops.forEach(d => { cancelAnimationFrame(d.animId); d.el.remove(); });
+  activeDrops = [];
+  arena.innerHTML = '';
+
+  hide('startScreen');
+  hide('endScreen');
+  show('hud');
+  show('timerBarWrap');
+  show('arena');
+  updateHUD();
+
+  // Spawn new DOM drops on an interval
+  spawnTimer = setInterval(spawnDrop, cfg.spawnInterval);
+
+  // Countdown
+  timerInterval = setInterval(() => {
+    if (!running) return;
+    timeLeft -= 0.1;
+    updateHUD();
+    if (timeLeft <= 0) endGame(score >= cfg.goal);
+  }, 100);
+}
+
+function endGame(won) {
+  running = false;
+  clearInterval(spawnTimer);
+  clearInterval(timerInterval);
+
+  // Remove all remaining drops from the DOM
+  activeDrops.forEach(d => { cancelAnimationFrame(d.animId); d.el.remove(); });
+  activeDrops = [];
+
+  hide('hud'); hide('timerBarWrap'); hide('arena');
+
+  document.getElementById('endIcon').textContent     = won ? '🏆' : '💧';
+  document.getElementById('endTitle').textContent    = won ? 'You Win!' : 'Game Over';
+  document.getElementById('endTitle').className      = 'end-title ' + (won ? 'win' : 'lose');
+  document.getElementById('endSubtitle').textContent = won
+    ? 'You helped bring clean water to the community!'
+    : 'The village still needs your help. Try again!';
+  document.getElementById('endScore').textContent  = score;
+  document.getElementById('endDrops').textContent  = dropsCaught;
+  document.getElementById('endStreak').textContent = bestStreak;
+  document.getElementById('endDiff').textContent   = cfg.label;
+
+  show('endScreen');
+  won ? playWin() : playLose();
+}
+
+function restartGame() { hide('endScreen'); startGame(); }
+function goHome()      { hide('endScreen'); show('startScreen'); }
+
+// ══════════════════════════════════════════════
+//  MOUSE / TOUCH TRACKING
+// ══════════════════════════════════════════════
+document.addEventListener('mousemove', e => {
+  mouseX = e.clientX;
+  mouseY = e.clientY;
+  cursorEl.style.left = e.clientX + 'px';
+  cursorEl.style.top  = e.clientY + 'px';
+});
+
+document.addEventListener('touchmove', e => {
+  e.preventDefault();
+  mouseX = e.touches[0].clientX;
+  mouseY = e.touches[0].clientY;
+  cursorEl.style.left = mouseX + 'px';
+  cursorEl.style.top  = mouseY + 'px';
+}, { passive: false });
+
+document.addEventListener('touchstart', e => {
+  mouseX = e.touches[0].clientX;
+  mouseY = e.touches[0].clientY;
+}, { passive: false });
+</script>
+</body>
+</html>
